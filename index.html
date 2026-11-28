@@ -21,8 +21,9 @@
     </div>
   </header>
 
-  <main class="wrap">
-    <section>
+  <section class="hero">
+    <div class="wrap">
+      <div class="eyebrow">Systems Programming • Network Protocols • Verification</div>
       <h1>Brent Nolasco</h1>
       <p class="lead">
         Computer Science student at California State University, Sacramento and Systems Test Intern at Gold Standard Diagnostics. I focus on network protocols, concurrency, and systems programming where correctness, failure modes, and deterministic verification matter.
@@ -32,19 +33,21 @@
         <a class="btn" href="https://github.com/oibrent">GitHub Profile</a>
         <a class="btn" href="mailto:brentnolasco@csus.edu">Contact</a>
       </div>
-    </section>
+    </div>
+  </section>
 
+  <main class="wrap">
     <section id="projects">
       <h2>Featured Engineering Projects</h2>
 
       <article class="card">
         <h3><a href="projects/edge-policy.html">Defense-in-Depth Edge Security Policy Engine (Java)</a></h3>
-        <p class="meta">Java • Token-Bucket Rate Limiting • BOLA Access Control • Positive Schema Allowlisting</p>
+        <div class="meta">Java • Token-Bucket Rate Limiting • BOLA Access Control • Schema Allowlisting</div>
         <p>
           Fail-closed API gateway request filter enforcing per-IP continuous token-bucket throttling, token authentication, Broken Object Level Authorization (BOLA) ownership checks, and strict positive schema validation in deterministic pipeline order.
         </p>
-        <p>
-          <a href="projects/edge-policy.html">Read the technical case study →</a>  | 
+        <p class="card-links">
+          <a href="projects/edge-policy.html">Read the technical case study →</a>  • 
           <a href="https://github.com/oibrent/edge-policy-engine">View source on GitHub →</a>
         </p>
       </article>
