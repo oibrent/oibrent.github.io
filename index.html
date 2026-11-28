@@ -41,32 +41,20 @@
       <h2>Featured Engineering Projects</h2>
 
       <article class="card">
-        <h3><a href="projects/edge-policy.html">Defense-in-Depth Edge Security Policy Engine (Java)</a></h3>
-        <div class="meta">Java • Token-Bucket Rate Limiting • BOLA Access Control • Schema Allowlisting</div>
+        <div class="meta">PROJECT 01 • Java 21 • Raw HTTP/1.1 • RFC 868 • WHOIS • Redis RESP2</div>
+        <h3><a href="projects/http-gateway.html">Multi-Protocol HTTP/1.1 API Metering Gateway (Java 21)</a></h3>
         <p>
-          Fail-closed API gateway request filter enforcing per-IP continuous token-bucket throttling, token authentication, Broken Object Level Authorization (BOLA) ownership checks, and strict positive schema validation in deterministic pipeline order.
+          Concurrent API gateway parsing raw HTTP/1.1 requests, syncing fixed windows over RFC 868 Time, and fanning out virtual-thread WHOIS tier lookups and Redis RESP2 atomic counters before forwarding approved queries.
         </p>
         <p class="card-links">
-          <a href="projects/edge-policy.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/edge-policy-engine">View source on GitHub →</a>
+          <a href="projects/http-gateway.html">Read the technical case study →</a>  • 
+          <a href="https://github.com/oibrent/http-api-gateway">View source on GitHub →</a>
         </p>
       </article>
 
       <article class="card">
-        <h3><a href="projects/link-state-routing.html">Link-State Routing & Forwarding Control Plane (Java 21)</a></h3>
-        <div class="meta">Java 21 • Virtual Threads • Dijkstra Shortest Path • Atomic Snapshot Publishing</div>
-        <p>
-          TCP routing control plane processing topology mutations over bounded NDJSON, computing all-pairs shortest-path forwarding tables, and atomically publishing generation-stamped snapshots for lock-free route queries.
-        </p>
-        <p class="card-links">
-          <a href="projects/link-state-routing.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/link-state-routing-engine">View source on GitHub →</a>
-        </p>
-      </article>
-
-      <article class="card">
+        <div class="meta">PROJECT 02 • Java 21 • UDP Sockets • AIMD Congestion Control • Karn RTT</div>
         <h3><a href="projects/reliable-udp.html">Reliable UDP File Transfer Sender (Java 21)</a></h3>
-        <div class="meta">Java 21 • UDP Sockets • AIMD Congestion Control • Jacobson/Karels & Karn RTT</div>
         <p>
           Reliable transport protocol over raw UDP featuring sliding-window pipelining, triple-duplicate-ACK Fast Retransmit, AIMD congestion window control, and Karn-filtered adaptive retransmission timeouts.
         </p>
@@ -77,14 +65,26 @@
       </article>
 
       <article class="card">
-        <h3><a href="projects/http-gateway.html">Multi-Protocol HTTP/1.1 API Metering Gateway (Java 21)</a></h3>
-        <div class="meta">Java 21 • Raw HTTP/1.1 Framing • RFC 868 Time • WHOIS • Redis RESP2</div>
+        <div class="meta">PROJECT 03 • Java 21 • Virtual Threads • Dijkstra Shortest Path • Atomic Snapshots</div>
+        <h3><a href="projects/link-state-routing.html">Link-State Routing & Forwarding Control Plane (Java 21)</a></h3>
         <p>
-          Concurrent API gateway parsing raw HTTP/1.1 requests, syncing fixed windows over RFC 868 Time, and fanning out virtual-thread WHOIS tier lookups and Redis RESP2 atomic counters before forwarding approved queries.
+          TCP routing control plane processing topology mutations over bounded NDJSON, computing all-pairs shortest-path forwarding tables, and atomically publishing generation-stamped snapshots for lock-free route queries.
         </p>
         <p class="card-links">
-          <a href="projects/http-gateway.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/http-api-gateway">View source on GitHub →</a>
+          <a href="projects/link-state-routing.html">Read the technical case study →</a>  • 
+          <a href="https://github.com/oibrent/link-state-routing-engine">View source on GitHub →</a>
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="meta">PROJECT 04 • Java • Token-Bucket Rate Limiting • BOLA Access Control • Schema Allowlisting</div>
+        <h3><a href="projects/edge-policy.html">Defense-in-Depth Edge Security Policy Engine (Java)</a></h3>
+        <p>
+          Fail-closed API gateway request filter enforcing per-IP continuous token-bucket throttling, token authentication, Broken Object Level Authorization (BOLA) ownership checks, and strict positive schema validation in deterministic pipeline order.
+        </p>
+        <p class="card-links">
+          <a href="projects/edge-policy.html">Read the technical case study →</a>  • 
+          <a href="https://github.com/oibrent/edge-policy-engine">View source on GitHub →</a>
         </p>
       </article>
     </section>
