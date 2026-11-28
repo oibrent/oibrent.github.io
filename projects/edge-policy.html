@@ -92,15 +92,15 @@
     <p>Sample verification run across all five trace workloads:</p>
     <pre>$ make test
 javac -Xlint:all Main.java EdgePolicy.java
-java Main traces/clean.trace
+java Main test_tr/clean.trace
 PASS clean (12/12 decisions matched)
-java Main traces/ratelimit.trace
+java Main test_tr/ratelimit.trace
 PASS ratelimit (18/18 decisions matched)
-java Main traces/bola.trace
+java Main test_tr/bola.trace
 PASS bola (15/15 decisions matched)
-java Main traces/schema.trace
+java Main test_tr/schema.trace
 PASS schema (20/20 decisions matched)
-java Main traces/mixed.trace
+java Main test_tr/mixed.trace
 PASS mixed (30/30 decisions matched)</pre>
 
     <h3>What I Would Improve Next</h3>
