@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reliable UDP File Transfer Sender — Brent Nolasco</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="../index.html">Brent Nolasco</a>
+        <div class="links">
+          <a href="../index.html#projects">← All Projects</a>
+          <a href="https://github.com/oibrent/reliable-udp-sender">GitHub Repo</a>
+          <a href="mailto:brentnolasco@csus.edu">Email</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">CSC 138 Computer Networks • Java 21 • <a href="https://github.com/oibrent/reliable-udp-sender">github.com/oibrent/reliable-udp-sender</a></p>
+    <h1>Reliable UDP File Transfer Sender</h1>
+    <p class="lead">
+      A user-space reliable transport protocol over UDP implementing sliding-window pipelining, AIMD congestion control, triple-duplicate-ACK Fast Retransmit, and Jacobson/Karels adaptive retransmission timeouts.
+    </p>
+
+    <h2>1. Problem & System Boundary</h2>
+    <p>
+      Raw UDP datagrams provide zero guarantees against packet drops, reordering, duplication, or variable queueing delay. Achieving full-throughput, byte-exact file delivery over an adversarial link requires reconstructing TCP's core reliability and congestion-avoidance state machines without triggering spurious retransmissions or congestion collapse.
+    </p>
+    <p>
+      <strong>Attribution & Boundary:</strong> I implemented the protocol state machine in <code>sender.java</code>: window scheduling (<code>sendStep</code>, <code>fillWindow</code>), ACK classification and Fast Retransmit (<code>handleAck</code>, <code>handleAdvancingAck</code>, <code>handleDuplicateAck</code>), Go-Back-N timeout recovery (<code>handleTimeout</code>), AIMD window growth (<code>applyAckCredits</code>), and RTT/RTO estimation (<code>updateRtt</code>). The UDP socket I/O helpers, MD5 session framing, lossy proxy, and test harness were provided in the CSC 138 scaffold.
+    </p>
+
+    <h2>2. Architecture & Design Tradeoffs</h2>
+    <pre>Sender Thread (sendStep loop)              ACK Reader Thread (receiveAcks)
+   │                                            │
+   ├─► Check single base timer >= rtoMs         ├─► Parse "ACK <id> <seq>"
+   │     └─► handleTimeout() [Go-Back-N]        ├─► Acquire stateLock
+   ├─► fillWindow(): send up to                 │     ├─► ack >= base: advance & sample RTT
+   │     base + min(cwnd, maxWindow)            │     └─► ack == base - 1: 3x DUP_ACK -> Fast Retransmit
+   └─► Coordinate via stateLock                 └─► Release stateLock</pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Design Decision</th>
+          <th>Tradeoff & Protocol Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Karn's Algorithm (Sticky Retransmit Flag)</strong></td>
+          <td>When a segment is retransmitted, an incoming cumulative ACK cannot distinguish whether the original or resent copy triggered it. Setting a sticky <code>segment.retransmitted = true</code> flag excludes ambiguous samples from <code>updateRtt()</code> so <code>estimatedRttMs</code> never skews artificially low or high.</td>
+        </tr>
+        <tr>
+          <td><strong>Jacobson/Karels EWMA + 4σ Variance</strong></td>
+          <td>Using <code>α = 0.125</code>, <code>β = 0.25</code>, and <code>RTO = clamp(SRTT + 4·RTTVAR, 100ms, 60s)</code> adapts smoothly to jittery links while doubling <code>rtoMs</code> exponentially on consecutive timeouts until a clean Karn-eligible sample arrives.</td>
+        </tr>
+        <tr>
+          <td><strong>AIMD & Single-Flight Fast Retransmit</strong></td>
+          <td>Slow Start grows <code>cwnd</code> by 1 per ACK until <code>ssthresh</code>, then Congestion Avoidance accumulates <code>caAckCredits</code> for +1 MSS per full RTT. Tracking <code>fastRetransmittedBase</code> guarantees triple duplicate ACKs trigger at most one fast retransmit per stalled window base.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Verification & Edge Cases Diagnosed</h2>
+    <p>
+      Verified across short (777 B), medium (8 KB), and long (48 KB) binary payloads routed through the lossy proxy under combined delay, drop, and reordering regimes (<code>--delay-ms 15 --data-loss 5 --reorder-percent 20</code>) with end-to-end MD5 checksum validation.
+    </p>
+    <ul>
+      <li><strong>Duplicate Fast Retransmit Suppression:</strong> Under 20% packet reordering, a stalled <code>base</code> can receive 6+ duplicate ACKs before the fast-retransmitted packet's ACK returns. Guarding with <code>duplicateAckCount == 3 && fastRetransmittedBase != base</code> prevents halving <code>cwnd</code> multiple times for a single loss event.</li>
+      <li><strong>Single-Timer Flight Transition:</strong> Starting the retransmission timer only when the in-flight window transitions from empty to non-empty (<code>base == nextSeqNum</code>) and restarting it whenever <code>base</code> advances with unacknowledged packets still in flight avoids premature timeouts on pipelined bursts.</li>
+      <li><strong>Congestion Avoidance Credit Reset:</strong> Resetting <code>caAckCredits = 0</code> on timeout, fast retransmit, and max-window saturation prevents leftover fractional credits from triggering premature window jumps after a loss event.</li>
+    </ul>
+
+    <h2>4. Concrete Evidence & Next Improvements</h2>
+    <pre>$ ./test-transfer.sh
+[PASS] short.bin (777 bytes) --delay-ms 15 --data-loss 5 --reorder-percent 20 (MD5 verified)
+[PASS] medium.bin (8192 bytes) --delay-ms 15 --data-loss 5 --reorder-percent 20 (MD5 verified)
+[PASS] long.bin (49152 bytes) --delay-ms 15 --data-loss 5 --reorder-percent 20 (MD5 verified)
+STATS segments_sent=50 retransmissions=4 dup_acks=9 timeouts=0 final_cwnd=14 avg_rtt=32.418</pre>
+
+    <h3>What I Would Improve Next</h3>
+    <ul>
+      <li><strong>Selective Acknowledgments (SACK):</strong> Currently a timeout falls back to Go-Back-N resending <code>[base, nextSeqNum)</code>. Adding SACK bitmasks to <code>ACK</code> packets would let the sender retransmit only missing holes during multi-packet burst drops.</li>
+      <li><strong>Event-Driven Wakeups via <code>Condition.awaitNanos()</code>:</strong> Replacing the fixed 5 ms polling sleep in <code>run()</code> with a condition variable signaled by <code>receiveAcks()</code> or the exact next timer deadline would eliminate polling latency on low-RTT links.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      © 2026 Brent Nolasco • <a href="../index.html">Home</a> • <a href="https://github.com/oibrent">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
