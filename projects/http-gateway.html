@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multi-Protocol HTTP/1.1 API Gateway — Brent Nolasco</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="../index.html">Brent Nolasco</a>
+        <div class="links">
+          <a href="../index.html#projects">← All Projects</a>
+          <a href="https://github.com/oibrent/http-api-gateway">GitHub Repo</a>
+          <a href="mailto:brentnolasco@csus.edu">Email</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">CSC 138 Computer Networks • Java 21 • <a href="https://github.com/oibrent/http-api-gateway">github.com/oibrent/http-api-gateway</a></p>
+    <h1>Multi-Protocol HTTP/1.1 API Metering Gateway</h1>
+    <p class="lead">
+      A concurrent Java 21 edge gateway bridging raw HTTP/1.1 wire framing, RFC 868 binary time synchronization, WHOIS tier resolution, and Redis RESP2 atomic counters on virtual threads.
+    </p>
+
+    <h2>1. Problem & System Boundary</h2>
+    <p>
+      Metering chat API traffic at the network edge requires integrating heterogeneous legacy and modern wire protocols over raw TCP sockets while protecting downstream inference endpoints from malformed framing, slow-loris header floods, and rate-limit bypasses.
+    </p>
+    <p>
+      <strong>Attribution & Boundary:</strong> I implemented the HTTP/1.1 wire parser and serializer (<code>readRequest</code>, <code>readLine</code>, <code>writeResponse</code>), the three backend protocol clients (<code>currentWindow</code> for RFC 868 Time, <code>lookupTier</code> for WHOIS, and <code>increment</code> for Redis RESP2), and the concurrent request pipeline in <code>serve()</code>. Startup configuration, virtual-thread server setup, and <code>FakeLLMClient</code> were provided in the CSC 138 scaffold.
+    </p>
+
+    <h2>2. Architecture & Design Tradeoffs</h2>
+    <pre>Client TCP (HTTP/1.1 POST /chat)
+   │
+   ├─► Strict CRLF Framing & Header Validation (16 KB header cap / 64 KB body cap)
+   ├─► RFC 868 Time (TCP 21037) ──► 32-bit big-endian epoch -> 60s window key
+   ├─► Concurrent Virtual-Thread Fan-Out:
+   │     ├─► WHOIS (TCP 21043) ────► Tier.DEFAULT (3/min) | Tier.REGISTERED (10/min)
+   │     └─► Redis RESP2 (TCP 21379) ► "*2\r\n$4\r\nINCR\r\n$...\r\n<key>\r\n"
+   └─► attempt <= limit ? Forward to fLLM (200 OK) : Reject (429 Too Many Requests)</pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Design Decision</th>
+          <th>Tradeoff & Protocol Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Concurrent WHOIS + Redis Fan-Out</strong></td>
+          <td>Once the RFC 868 time window is resolved, <code>lookupTier()</code> and <code>increment()</code> are independent network round-trips. Submitting both to <code>backends</code> (virtual-thread executor) overlaps their socket I/O latency, cutting per-request metering latency from <code>RTT_whois + RTT_redis</code> to <code>max(RTT_whois, RTT_redis)</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Strict CRLF & Byte-Budget Framing</strong></td>
+          <td><code>readLine()</code> rejects bare <code>\n</code>, requires <code>\r\n</code> pairs, tracks cumulative header bytes against <code>MAX_HEADER_BYTES</code> (16 KB), and rejects duplicate headers—eliminating HTTP request-smuggling ambiguity and unbounded line allocation.</td>
+        </tr>
+        <tr>
+          <td><strong>Unsigned 32-Bit RFC 868 Decoding</strong></td>
+          <td>RFC 868 returns a 32-bit big-endian unsigned integer since 1900. Wrapping the 4 bytes with <code>Integer.toUnsignedLong(ByteBuffer.wrap(bytes).getInt())</code> prevents signed integer overflow past 2036.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Verification & Edge Cases Diagnosed</h2>
+    <p>
+      Verified against the automated CSC 138 protocol and fault-injection test harness covering malformed HTTP framing, duplicate headers, unregistered WHOIS domains, rate-limit boundaries, and unresponsive backend services.
+    </p>
+    <ul>
+      <li><strong>Case-Insensitive Header Normalization & Media-Type Parameters:</strong> Normalizing header names with <code>toLowerCase(Locale.ROOT)</code> and stripping semicolon parameters via <code>contentType.split(";", 2)[0]</code> ensures valid requests like <code>Content-Type: text/plain; charset=utf-8</code> pass while duplicate headers fail closed with <code>400 Bad Request</code>.</li>
+      <li><strong>Unregistered WHOIS Fallback:</strong> When WHOIS responds with <code>No such domain: ...</code>, <code>lookupTier()</code> safely falls back to <code>Tier.DEFAULT</code> (3 requests/min) rather than failing the request with <code>502 Bad Gateway</code>.</li>
+      <li><strong>Future Cancellation on Partial Backend Failure:</strong> If either the WHOIS or Redis future throws an <code>ExecutionException</code> or <code>InterruptedException</code>, the sibling future is immediately cancelled (<code>cancel(true)</code>) and the gateway returns <code>502 Bad Gateway</code> without leaking virtual threads.</li>
+    </ul>
+
+    <h2>4. Concrete Evidence & Next Improvements</h2>
+    <pre>$ java Gateway.java --port 8080
+GATEWAY_READY http://127.0.0.1:8080/chat model=local-eliza
+# Requests 1..3 for unregistered user -> HTTP/1.1 200 OK
+# Request 4 in same 60s RFC 868 window -> HTTP/1.1 429 Too Many Requests
+# Missing Content-Length or bare LF -> HTTP/1.1 400 Bad Request</pre>
+
+    <h3>What I Would Improve Next</h3>
+    <ul>
+      <li><strong>Persistent Backend Connection Pooling:</strong> Currently each request opens fresh TCP sockets to Time, WHOIS, and Redis. Reusing pooled keep-alive sockets for Redis RESP2 pipelines would eliminate three TCP 3-way handshakes per chat request.</li>
+      <li><strong>Redis Key TTL (`EXPIRE`):</strong> Setting a 120-second TTL on <code>usage:<window>:<userId></code> keys would prevent expired per-minute counters from accumulating indefinitely in Redis memory.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      © 2026 Brent Nolasco • <a href="../index.html">Home</a> • <a href="https://github.com/oibrent">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
