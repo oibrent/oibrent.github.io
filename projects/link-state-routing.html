@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Link-State Routing Control Plane — Brent Nolasco</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="../index.html">Brent Nolasco</a>
+        <div class="links">
+          <a href="../index.html#projects">← All Projects</a>
+          <a href="https://github.com/oibrent/link-state-routing-engine">GitHub Repo</a>
+          <a href="mailto:brentnolasco@csus.edu">Email</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">CSC 138 Computer Networks • Java 21 • <a href="https://github.com/oibrent/link-state-routing-engine">github.com/oibrent/link-state-routing-engine</a></p>
+    <h1>Link-State Routing & Forwarding Control Plane Engine</h1>
+    <p class="lead">
+      A Java 21 TCP control-plane server that ingests topology initialization and link-state events over bounded newline-delimited JSON, recomputes shortest paths across an immutable graph snapshot, and atomically publishes generation-stamped forwarding tables.
+    </p>
+
+    <h2>1. Problem & System Boundary</h2>
+    <p>
+      In link-state routing control planes, concurrent readers querying next-hop routes must never observe half-recomputed forwarding tables or stale out-of-order publications while topology updates (<code>LINK_DOWN</code>, <code>LINK_UP</code>) arrive over the network.
+    </p>
+    <p>
+      <strong>Attribution & Boundary:</strong> I implemented <code>RoutingController.handle()</code> and <code>ForwardingTableBuilder.build()</code> inside <code>cpe.java</code>, handling event admission, generation lifecycle, full-topology table construction, nanosecond stage instrumentation, and predecessor-chain first-hop resolution. The virtual-thread TCP server, bounded <code>readLine</code> framing, <code>TopologyGraph</code>, <code>DijkstraSolver</code>, JSON parser, and Python simulator were provided in the CSC 138 scaffold.
+    </p>
+
+    <h2>2. Architecture & Design Tradeoffs</h2>
+    <pre>TCP Client (NDJSON)
+   │
+   ├─► INIT / LINK_DOWN / LINK_UP ──► synchronized RoutingController.handle()
+   │                                    ├─► Mutate TopologyGraph & capture GraphSnapshot
+   │                                    ├─► Run DijkstraSolver + ForwardingTableBuilder per router
+   │                                    └─► AtomicReference publish(ForwardingSnapshot[gen++])
+   │
+   └─► SNAPSHOT / QUERY ────────────► Lock-free ForwardingStore.current() read</pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Design Decision</th>
+          <th>Tradeoff & Systems Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Serialized Control Plane + Lock-Free Reads</strong></td>
+          <td><code>RoutingController.handle()</code> is <code>synchronized</code> so overlapping link-state events cannot race or publish stale generations out of order, while <code>SNAPSHOT</code> and <code>QUERY</code> readers read an immutable <code>AtomicReference<ForwardingSnapshot></code> with zero lock contention.</td>
+        </tr>
+        <tr>
+          <td><strong>Atomic Failure Semantics</strong></td>
+          <td>State validation (rejecting duplicate <code>INIT</code> or pre-init <code>LINK_DOWN</code>/<code>LINK_UP</code>) happens before incrementing <code>generation</code> or calling <code>forwarding.publish()</code>, guaranteeing rejected events leave live routing state untouched.</td>
+        </tr>
+        <tr>
+          <td><strong>Full-Topology Enumeration</strong></td>
+          <td><code>ForwardingTableBuilder.build()</code> iterates over every router in <code>topology.adjacency().keySet()</code> rather than only <code>distances.keySet()</code>, ensuring partitioned routers emit explicit <code>RouteEntry.unreachable()</code> entries instead of missing keys.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Verification & Edge Cases Diagnosed</h2>
+    <p>
+      Verified on Java 21 against the automated Python simulator suite (<code>TopologySimulator.py</code>) covering baseline convergence, single-link failures, network partitions, link recovery, invalid event rejection, and oversized message framing.
+    </p>
+    <ul>
+      <li><strong>Network Partition Unreachability:</strong> When <code>LINK_DOWN</code> isolates a subgraph, <code>DijkstraSolver</code> omits unreachable destinations from <code>distances</code> and <code>predecessors</code>. Checking <code>distances.get(dest) == null</code> across all graph vertices guarantees partitioned nodes resolve cleanly to <code>unreachable</code> rather than throwing null lookups.</li>
+      <li><strong>Predecessor Chain Unwinding:</strong> Walking backwards from <code>dest</code> via <code>predecessors.get(curr)</code> until <code>pred.equals(source)</code> isolates the exact first-hop neighbor while preserving the solver's lexicographic tie-breaking invariants.</li>
+      <li><strong>Repeated Link-State Idempotency:</strong> Verified that applying an already-down or already-up link change still advances <code>generation</code> once and records valid monotonic <code>nanoTime</code> audit intervals.</li>
+    </ul>
+
+    <h2>4. Concrete Evidence & Next Improvements</h2>
+    <pre>$ java --source 21 cpe.java 8080
+READY port=8080
+{"type":"ACK","id":"evt-1","eventType":"INIT","generation":1,...}
+{"type":"ACK","id":"evt-2","eventType":"LINK_DOWN","generation":2,...}</pre>
+
+    <h3>What I Would Improve Next</h3>
+    <ul>
+      <li><strong>Incremental Shortest-Path Updates (Dynamic SPT):</strong> Recomputing Dijkstra across all <em>N</em> routers on every single link change scales as O(N · (V + E) log V). Pruning unaffected roots whose shortest-path trees do not traverse the modified edge would cut control-plane latency on large topologies.</li>
+      <li><strong>Bounded Audit History Ring Buffer:</strong> Retaining the last <em>K</em> <code>AuditRecord</code> entries in memory would let operators query recent convergence timings over the TCP control socket without scraping stderr logs.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      © 2026 Brent Nolasco • <a href="../index.html">Home</a> • <a href="https://github.com/oibrent">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
