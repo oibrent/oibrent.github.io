@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edge Security Policy Engine — Brent Nolasco</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="../index.html">Brent Nolasco</a>
+        <div class="links">
+          <a href="../index.html#projects">← All Projects</a>
+          <a href="https://github.com/oibrent/edge-policy-engine">GitHub Repo</a>
+          <a href="mailto:brentnolasco@csus.edu">Email</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">CSC 138 Computer Networks • Java • <a href="https://github.com/oibrent/edge-policy-engine">github.com/oibrent/edge-policy-engine</a></p>
+    <h1>Defense-in-Depth Edge Security Policy Engine</h1>
+    <p class="lead">
+      A fail-closed API gateway policy evaluator that filters incoming HTTP-style requests through ordered rate limiting, authentication, object-level ownership verification, and strict schema allowlisting before reaching backend services.
+    </p>
+
+    <h2>1. Problem & System Boundary</h2>
+    <p>
+      Public-facing API gateways sit at the untrusted network boundary and must reject abusive traffic, unauthorized cross-tenant resource access, and malformed payloads before expensive application logic runs. A subtle bug in either stage ordering or default fallback behavior can allow unauthenticated payload parsing CPU exhaustion or Broken Object Level Authorization (BOLA) data leaks.
+    </p>
+    <p>
+      <strong>Attribution & Boundary:</strong> I implemented the core policy engine in <code>EdgePolicy.java</code>, including the per-IP token bucket state machine, path segment authorization parser, positive allowlist validator, and ordered pipeline evaluator. The request simulation driver (<code>Main.java</code>), build configuration (<code>Makefile</code>), and replay trace workloads were provided as part of the CSC 138 coursework scaffold.
+    </p>
+
+    <h2>2. Architecture & Design Tradeoffs</h2>
+    <p>
+      Every incoming request is evaluated synchronously through four fail-closed stages in strict cheapest-first, least-privilege order:
+    </p>
+
+    <pre>Request (ip, timestampMs, token, method, path, body)
+   │
+   ├─► [1] Per-IP Token Bucket ────► tokens < 1.0 ────────► DENY 429 RATE_LIMIT
+   │
+   ├─► [2] Token Auth & BOLA ──────► invalid token ───────► DENY 401 UNAUTHENTICATED
+   │                               ► bad route / owner ───► DENY 403 UNKNOWN_ROUTE | BOLA_FORBIDDEN
+   │
+   ├─► [3] Positive Schema Check ──► fails allowlist ─────► DENY 400 SCHEMA_INVALID
+   │
+   └─► [4] Forward Request ────────► all checks pass ─────► ALLOW 200 OK (userId)</pre>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Design Decision</th>
+          <th>Tradeoff & Security Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Rate Limiting Before Auth & Parsing</strong></td>
+          <td>Running <code>allowRateLimit()</code> first ensures flooded client IPs are dropped in O(1) map lookup time (<code>429 RATE_LIMIT</code>) before allocating string arrays for path splitting or parsing key-value payloads.</td>
+        </tr>
+        <tr>
+          <td><strong>Lazy Continuous Token Refill</strong></td>
+          <td>Rather than running a background timer thread per IP, each bucket stores <code>tokens</code> and <code>lastMs</code> and refills lazily on arrival using <code>Math.max(0.0, (nowMs - lastMs) / 1000.0)</code>, eliminating background wakeups while guarding against non-monotonic clock jitter.</td>
+        </tr>
+        <tr>
+          <td><strong>Fail-Closed BOLA Ownership</strong></td>
+          <td>Paths are split with <code>split("/", -1)</code> to preserve trailing empty segments and avoid silent normalization mismatches. Access is denied by default (<code>BOLA_FORBIDDEN</code>) unless <code>role.equals("admin")</code> or <code>userId.equals(owner)</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Positive Allowlist Validation</strong></td>
+          <td>Instead of blacklisting dangerous characters, <code>POST /orders/...</code> payloads must contain exact semicolon-separated <code>key=value</code> pairs with no duplicate keys (tracked via a <code>HashSet</code>), strictly requiring <code>item</code> (<code>[A-Za-z0-9_-]</code>, length 1..32) and <code>amount</code> (integer in <code>[1, 10000]</code>).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Verification & Edge Cases Diagnosed</h2>
+    <p>
+      The policy engine was compiled with <code>javac -Xlint:all</code> (zero warnings) and verified against five deterministic replay trace suites covering clean traffic, burst exhaustion, cross-user BOLA attacks, schema injection, and mixed adversarial traffic.
+    </p>
+    <ul>
+      <li><strong>Trailing-Slash & Empty-Segment Edge Case:</strong> Using standard <code>String.split("/")</code> drops trailing empty strings, which could allow malformed paths like <code>/orders/</code> to bypass length checks. Using <code>path.substring(1).split("/", -1)</code> paired with an explicit <code>segs[1].isEmpty()</code> guard forces <code>UNKNOWN_ROUTE</code> (403) on empty owner segments.</li>
+      <li><strong>Duplicate Key & Delimiter Injection in Schemas:</strong> Malicious payloads such as <code>item=book;amount=5;amount=999999</code> or trailing semicolons (<code>item=book;amount=5;</code>) can exploit permissive parsers. Splitting with <code>split(";", -1)</code> and enforcing <code>seenKeys.add(key)</code> rejects trailing delimiters and duplicate parameters immediately with <code>400 SCHEMA_INVALID</code>.</li>
+      <li><strong>Boundary Ordering Precedence:</strong> Verified that an unauthenticated request from a rate-limited IP returns <code>429 RATE_LIMIT</code> rather than leaking route existence (<code>403</code>) or schema structure (<code>400</code>).</li>
+    </ul>
+
+    <h2>4. Concrete Evidence & Next Improvements</h2>
+    <p>Sample verification run across all five trace workloads:</p>
+    <pre>$ make test
+javac -Xlint:all Main.java EdgePolicy.java
+java Main traces/clean.trace
+PASS clean (12/12 decisions matched)
+java Main traces/ratelimit.trace
+PASS ratelimit (18/18 decisions matched)
+java Main traces/bola.trace
+PASS bola (15/15 decisions matched)
+java Main traces/schema.trace
+PASS schema (20/20 decisions matched)
+java Main traces/mixed.trace
+PASS mixed (30/30 decisions matched)</pre>
+
+    <h3>What I Would Improve Next</h3>
+    <ul>
+      <li><strong>Bounded Bucket Eviction (LRU / TTL):</strong> Currently <code>buckets</code> grows unbounded if rotating source IPs send single probes. Adding an LRU cap or idle-entry eviction sweep would bound memory usage under distributed IP spoofing.</li>
+      <li><strong>Thread-Safe Per-Bucket Locking:</strong> Replacing the single-threaded <code>HashMap</code> state with a <code>ConcurrentHashMap</code> and per-bucket synchronization (or atomic compare-and-swap token updates) would allow multi-threaded worker pools to evaluate policies concurrently without global lock contention.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      © 2026 Brent Nolasco • <a href="../index.html">Home</a> • <a href="https://github.com/oibrent">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
