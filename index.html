@@ -3,19 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Brent Nolasco — Systems & Software Engineer</title>
+  <title>Brent Nolasco — Systems & Network Engineering</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <div class="wrap">
       <nav>
-        <a class="brand" href="index.html">Brent Nolasco</a>
+        <a class="brand" href="index.html">brent@nolasco:~$</a>
         <div class="links">
-          <a href="#projects">Projects</a>
-          <a href="#skills">Skills</a>
-          <a href="https://github.com/oibrent">GitHub</a>
-          <a href="mailto:brentnolasco@csus.edu">Email</a>
+          <a href="#projects">/projects</a>
+          <a href="https://github.com/oibrent">github</a>
+          <a href="mailto:brentnolasco@csus.edu">email</a>
         </div>
       </nav>
     </div>
@@ -23,86 +22,67 @@
 
   <section class="hero">
     <div class="wrap">
-      <div class="eyebrow">Systems Programming • Network Protocols • Verification</div>
+      <div class="eyebrow">CS @ CSU SACRAMENTO • SYSTEMS TEST INTERN @ GOLD STANDARD DIAGNOSTICS</div>
       <h1>Brent Nolasco</h1>
       <p class="lead">
-        Computer Science student at California State University, Sacramento and Systems Test Intern at Gold Standard Diagnostics. I focus on network protocols, concurrency, and systems programming where correctness, failure modes, and deterministic verification matter.
+        Building protocol-level network services, concurrent runtimes, and deterministic test harnesses in Java and C.
       </p>
       <div class="actions">
-        <a class="btn primary" href="#projects">Read Case Studies</a>
-        <a class="btn" href="https://github.com/oibrent">GitHub Profile</a>
-        <a class="btn" href="mailto:brentnolasco@csus.edu">Contact</a>
+        <a class="btn primary" href="#projects">Inspect Case Studies</a>
+        <a class="btn" href="https://github.com/oibrent">github.com/oibrent</a>
+        <a class="btn" href="mailto:brentnolasco@csus.edu">brentnolasco@csus.edu</a>
       </div>
     </div>
   </section>
 
   <main class="wrap">
-    <section id="projects">
-      <h2>Featured Engineering Projects</h2>
+    <div class="grid-layout">
+      <aside class="sidebar">
+        <h2>Stack & Tooling</h2>
+        <ul>
+          <li><strong>Languages</strong>C (C11), Java (JDK 21+), Python, SQL</li>
+          <li><strong>Networking</strong>TCP/UDP sockets, HTTP/1.1, Redis RESP2, RFC 868, AIMD congestion control, link-state routing</li>
+          <li><strong>Verification</strong>Linux, POSIX threads, Valgrind, Helgrind, GDB, deterministic trace replay</li>
+          <li><strong>Experience</strong>Systems Test Intern, R&D Test Lab (Gold Standard Diagnostics)</li>
+        </ul>
+      </aside>
 
-      <article class="card">
-        <div class="meta">PROJECT 01 • Java 21 • Raw HTTP/1.1 • RFC 868 • WHOIS • Redis RESP2</div>
-        <h3><a href="projects/http-gateway.html">Multi-Protocol HTTP/1.1 API Metering Gateway (Java 21)</a></h3>
-        <p>
-          Concurrent API gateway parsing raw HTTP/1.1 requests, syncing fixed windows over RFC 868 Time, and fanning out virtual-thread WHOIS tier lookups and Redis RESP2 atomic counters before forwarding approved queries.
-        </p>
-        <p class="card-links">
-          <a href="projects/http-gateway.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/http-api-gateway">View source on GitHub →</a>
-        </p>
-      </article>
+      <section id="projects">
+        <h2>Engineering Case Studies // CSC 138</h2>
 
-      <article class="card">
-        <div class="meta">PROJECT 02 • Java 21 • UDP Sockets • AIMD Congestion Control • Karn RTT</div>
-        <h3><a href="projects/reliable-udp.html">Reliable UDP File Transfer Sender (Java 21)</a></h3>
-        <p>
-          Reliable transport protocol over raw UDP featuring sliding-window pipelining, triple-duplicate-ACK Fast Retransmit, AIMD congestion window control, and Karn-filtered adaptive retransmission timeouts.
-        </p>
-        <p class="card-links">
-          <a href="projects/reliable-udp.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/reliable-udp-sender">View source on GitHub →</a>
-        </p>
-      </article>
+        <article class="card">
+          <span class="meta">01 // JAVA 21 • HTTP/1.1 • RFC 868 • WHOIS • REDIS RESP2</span>
+          <h3><a href="projects/http-gateway.html">Multi-Protocol HTTP/1.1 API Metering Gateway</a></h3>
+          <p>Raw CRLF HTTP/1.1 request parser with 16 KB/64 KB framing caps, RFC 868 binary time window sync, and virtual-thread fan-out to WHOIS and Redis RESP2 atomic counters.</p>
+          <p class="card-links"><a href="projects/http-gateway.html">Read case study →</a>  /  <a href="https://github.com/oibrent/http-api-gateway">Source repo →</a></p>
+        </article>
 
-      <article class="card">
-        <div class="meta">PROJECT 03 • Java 21 • Virtual Threads • Dijkstra Shortest Path • Atomic Snapshots</div>
-        <h3><a href="projects/link-state-routing.html">Link-State Routing & Forwarding Control Plane (Java 21)</a></h3>
-        <p>
-          TCP routing control plane processing topology mutations over bounded NDJSON, computing all-pairs shortest-path forwarding tables, and atomically publishing generation-stamped snapshots for lock-free route queries.
-        </p>
-        <p class="card-links">
-          <a href="projects/link-state-routing.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/link-state-routing-engine">View source on GitHub →</a>
-        </p>
-      </article>
+        <article class="card">
+          <span class="meta">02 // JAVA 21 • RAW UDP • AIMD • JACOBSON/KARELS & KARN</span>
+          <h3><a href="projects/reliable-udp.html">Reliable UDP File Transfer Sender</a></h3>
+          <p>Sliding-window transport over raw UDP with triple-duplicate-ACK Fast Retransmit, AIMD congestion window growth, and Karn-filtered EWMA retransmission timeouts.</p>
+          <p class="card-links"><a href="projects/reliable-udp.html">Read case study →</a>  /  <a href="https://github.com/oibrent/reliable-udp-sender">Source repo →</a></p>
+        </article>
 
-      <article class="card">
-        <div class="meta">PROJECT 04 • Java • Token-Bucket Rate Limiting • BOLA Access Control • Schema Allowlisting</div>
-        <h3><a href="projects/edge-policy.html">Defense-in-Depth Edge Security Policy Engine (Java)</a></h3>
-        <p>
-          Fail-closed API gateway request filter enforcing per-IP continuous token-bucket throttling, token authentication, Broken Object Level Authorization (BOLA) ownership checks, and strict positive schema validation in deterministic pipeline order.
-        </p>
-        <p class="card-links">
-          <a href="projects/edge-policy.html">Read the technical case study →</a>  • 
-          <a href="https://github.com/oibrent/edge-policy-engine">View source on GitHub →</a>
-        </p>
-      </article>
-    </section>
+        <article class="card">
+          <span class="meta">03 // JAVA 21 • VIRTUAL THREADS • DIJKSTRA • ATOMIC SNAPSHOTS</span>
+          <h3><a href="projects/link-state-routing.html">Link-State Routing & Forwarding Control Plane</a></h3>
+          <p>NDJSON TCP control plane serializing topology mutations, unwinding predecessor trees into first-hop routing tables, and publishing generation-stamped snapshots lock-free.</p>
+          <p class="card-links"><a href="projects/link-state-routing.html">Read case study →</a>  /  <a href="https://github.com/oibrent/link-state-routing-engine">Source repo →</a></p>
+        </article>
 
-    <section id="skills">
-      <h2>Technical Background</h2>
-      <ul>
-        <li><strong>Languages:</strong> C (C11), Java (JDK 21+), Python, SQL</li>
-        <li><strong>Systems & Networking:</strong> POSIX processes & threads, TCP/UDP sockets, HTTP/1.1, Redis RESP2, RFC 868, link-state routing, AIMD congestion control, API edge security</li>
-        <li><strong>Tooling & Verification:</strong> Linux, Git, Make, Valgrind, Helgrind, GDB, automated trace testing</li>
-      </ul>
-    </section>
+        <article class="card">
+          <span class="meta">04 // JAVA • TOKEN BUCKET • BOLA ACCESS CONTROL • ALLOWLISTING</span>
+          <h3><a href="projects/edge-policy.html">Defense-in-Depth Edge Security Policy Engine</a></h3>
+          <p>Fail-closed gateway policy evaluator enforcing per-IP lazy token-bucket throttling, segment-level BOLA ownership checks, and duplicate-free positive schema validation.</p>
+          <p class="card-links"><a href="projects/edge-policy.html">Read case study →</a>  /  <a href="https://github.com/oibrent/edge-policy-engine">Source repo →</a></p>
+        </article>
+      </section>
+    </div>
   </main>
 
   <footer>
-    <div class="wrap">
-      © 2026 Brent Nolasco • <a href="https://github.com/oibrent">GitHub</a> • <a href="mailto:brentnolasco@csus.edu">brentnolasco@csus.edu</a>
-    </div>
+    <div class="wrap">© 2026 Brent Nolasco • Sacramento, CA • <a href="https://github.com/oibrent">GitHub</a></div>
   </footer>
 </body>
 </html>
